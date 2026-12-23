@@ -2,7 +2,6 @@ from langchain.tools import tool
 import requests
 from dotenv import load_dotenv
 import os
-from tavily import TavilyClient
 from langchain_community.utilities import GoogleSerperAPIWrapper
 load_dotenv()
 from rich import print
