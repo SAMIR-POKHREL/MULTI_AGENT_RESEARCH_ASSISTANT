@@ -19,7 +19,7 @@ dependencies = [
     "readability-lxml",
     "trafilatura",
     "requests,"
-    "lxml"
+    "lxml",
 ]
 
 [project.scripts]
