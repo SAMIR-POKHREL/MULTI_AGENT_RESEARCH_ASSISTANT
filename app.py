@@ -5,7 +5,7 @@ import html
 import concurrent.futures
 
 # from multi_agent_research_assistant.pipeline.pipeline import research_pipeline
-from src.multi_agent_research_assistant.pipeline.pipeline import research_pipeline
+from multi_agent_research_assistant.pipeline.pipeline import research_pipeline
 
 # =====================================================
 # CONFIGURATION
