@@ -1,0 +1,19 @@
+# langchain ecosystem  + llm 
+langchain
+langchain-core
+langchain-community
+langchain-groq
+streamlit
+
+# tavily search tool
+tavily-python
+
+#webscrapping 
+beautifulsoup4
+readability-lxml
+trafilatura
+requests
+lxml
+
+# dotenv for python environment
+python-dotenv
