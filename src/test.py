@@ -10,7 +10,7 @@ def get_weather(city:str)->str:
     return f"its always sunny in {city}"
 
 model=ChatGroq(
-    model="openai/gpt-oss-120b"
+    model="openai/gpt-oss-120b",temperature=0
 )
 
 
@@ -25,3 +25,5 @@ result=agent.invoke({
 })
 
 print(result["messages"][-1].content)
+
+print("\n"+"="*50   )

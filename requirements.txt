@@ -3,6 +3,7 @@ langchain
 langchain-core
 langchain-community
 langchain-groq
+langchain-cohere
 streamlit
 
 # tavily search tool
