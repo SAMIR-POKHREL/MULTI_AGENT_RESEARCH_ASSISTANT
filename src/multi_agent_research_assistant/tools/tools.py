@@ -9,12 +9,14 @@ from bs4 import BeautifulSoup
 from readability import Document
 import trafilatura
 import re
+import streamlit as st
 
 # tavily=TavilyClient(api_key=os.getenv("TAVILY_API_KEY"))
 search = GoogleSerperAPIWrapper(
     k=5,
     gl="np",
-    hl="en"
+    hl="en",
+    serper_api_key=st.secrets["SERPER_API_KEY"]
 )
 @tool
 def websearch(query:str)->str:

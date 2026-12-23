@@ -647,7 +647,6 @@ else:
 # =====================================================
 # START RESEARCH
 # =====================================================
-
 if run:
 
     if not topic.strip():
@@ -661,8 +660,6 @@ if run:
         st.session_state.result = None
         st.session_state.topic = topic.strip()
 
-        # Clear old results.
-
         results_placeholder.empty()
 
         try:
@@ -673,11 +670,7 @@ if run:
 
             st.session_state.result = result
 
-            # Show report in the LEFT workspace.
-
             render_results(result)
-
-            # Keep the celebration!
 
             st.balloons()
 
