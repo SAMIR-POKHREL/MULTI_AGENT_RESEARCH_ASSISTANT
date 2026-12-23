@@ -18,8 +18,8 @@ dependencies = [
     "beautifulsoup4",
     "readability-lxml",
     "trafilatura",
-    "requests,"
-    "lxml"
+    "requests",
+    "lxml",
 ]
 
 [project.scripts]
