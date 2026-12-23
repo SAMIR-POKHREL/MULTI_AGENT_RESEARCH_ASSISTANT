@@ -1,16 +1,22 @@
-
 import streamlit as st
 import time
 import html
+import uuid
+import threading
 import concurrent.futures
 
-# from multi_agent_research_assistant.pipeline.pipeline import research_pipeline
 from src.multi_agent_research_assistant.pipeline.pipeline import research_pipeline
 
 
 # =====================================================
 # CONFIGURATION
 # =====================================================
+
+st.set_page_config(
+    page_title="Research Crew",
+    page_icon="🔎",
+    layout="wide"
+)
 
 STEPS = [
     ("Search Agent", "Finds sources"),
@@ -19,11 +25,23 @@ STEPS = [
     ("Critic Agent", "Reviews report"),
 ]
 
-st.set_page_config(
-    page_title="Research Crew",
-    page_icon="🔎",
-    layout="wide",
-)
+ACTIVITIES = [
+    ("🔎", "Search Agent", "Searching for relevant sources...", 0),
+    ("🔎", "Search Agent", "Collecting and ranking results...", 0),
+    ("📖", "Reader Agent", "Reading selected sources...", 1),
+    ("📖", "Reader Agent", "Extracting important information...", 1),
+    ("✍️", "Writer Agent", "Organizing research findings...", 2),
+    ("✍️", "Writer Agent", "Drafting research report...", 2),
+    ("🧐", "Critic Agent", "Reviewing report quality...", 3),
+    ("🧐", "Critic Agent", "Checking clarity and completeness...", 3),
+]
+
+REQUIRED_KEYS = [
+    "report",
+    "feedback",
+    "search_results",
+    "scraped_results"
+]
 
 
 # =====================================================
@@ -32,7 +50,6 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-
 @import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&display=swap');
 
 .stApp {
@@ -71,8 +88,6 @@ h1 {
     margin-bottom: 1.5rem;
 }
 
-/* INPUT */
-
 .stTextInput div[data-baseweb="input"],
 .stTextInput div[data-baseweb="base-input"] {
     background: #1e1b2e !important;
@@ -91,8 +106,6 @@ h1 {
     color: #8f89a8 !important;
     -webkit-text-fill-color: #8f89a8 !important;
 }
-
-/* BUTTONS */
 
 .stFormSubmitButton button,
 .stDownloadButton button {
@@ -113,8 +126,6 @@ h1 {
     font-weight: 600;
 }
 
-/* COMPACT AGENT CARDS */
-
 .agent-card {
     background: #211d31;
     border: 1px solid #403852;
@@ -133,8 +144,6 @@ h1 {
     font-size: 11px;
     margin-top: 4px;
 }
-
-/* TERMINAL */
 
 .terminal {
     background: #100e18;
@@ -159,8 +168,6 @@ h1 {
     overflow-wrap: anywhere;
 }
 
-/* PROGRESS */
-
 div[data-testid="stProgressBar"] > div {
     background: #322d48;
 }
@@ -173,8 +180,6 @@ div[data-testid="stProgressBar"] > div > div {
     );
 }
 
-/* RESULTS AREA */
-
 .result-heading {
     color: #ece9f5;
     font-size: 23px;
@@ -182,10 +187,8 @@ div[data-testid="stProgressBar"] > div > div {
     margin-top: 15px;
 }
 
-/* WHITE OUTPUT PANELS */
-
 div[data-baseweb="tab-panel"] {
-    background: #ffffff !important;
+    background: white !important;
     border-radius: 12px;
     padding: 20px;
     color: #20202a !important;
@@ -222,470 +225,137 @@ div[data-baseweb="tab-panel"] code {
     color: #292536 !important;
 }
 
-div[data-baseweb="tab-panel"] table {
-    color: #20202a !important;
-}
-
-div[data-baseweb="tab-panel"] th {
-    background: #eeeaf5 !important;
-    color: #20202a !important;
-}
-
-div[data-baseweb="tab-panel"] td {
-    color: #20202a !important;
-}
-
-div[data-baseweb="tab-panel"] .stDownloadButton button p {
-    color: white !important;
-}
-
-/* ALERTS */
-
-div[data-testid="stAlert"] {
-    background: #ffe3e8 !important;
-}
-
-div[data-testid="stAlert"] p,
-div[data-testid="stAlert"] span {
-    color: #20202a !important;
-}
-
-/* MOBILE */
-
 @media(max-width: 700px) {
     h1 {
         font-size: 2.1rem !important;
     }
 }
-
 </style>
 """, unsafe_allow_html=True)
 
 
 # =====================================================
-# SESSION STATE
+# RESULT VALIDATION
 # =====================================================
 
-if "result" not in st.session_state:
-    st.session_state.result = None
-
-if "topic" not in st.session_state:
-    st.session_state.topic = ""
-
-
-# =====================================================
-# HEADER
-# =====================================================
-
-st.title("🔎 Research Crew")
-
-st.markdown(
-    '<p class="sub">One topic in. A reviewed report out.</p>',
-    unsafe_allow_html=True
-)
-
-
-# =====================================================
-# DASHBOARD LAYOUT
-# LEFT = SEARCH + RESULTS
-# RIGHT = LIVE ACTIVITY
-# =====================================================
-
-left_col, right_col = st.columns(
-    [2.2, 1],
-    gap="large"
-)
-
-
-# =====================================================
-# LEFT SIDE: SEARCH
-# =====================================================
-
-with left_col:
-
-    st.markdown("### 🔍 Research Workspace")
-
-    with st.form("research_form"):
-
-        topic = st.text_input(
-            "Research Topic",
-            placeholder="What should we research?",
-            label_visibility="collapsed",
-        )
-
-        run = st.form_submit_button(
-            "🚀 Start Research",
-            use_container_width=True
-        )
-
-    st.markdown(
-        '<div class="result-heading">📚 Research Results</div>',
-        unsafe_allow_html=True
-    )
-
-    # Results will appear here, directly below search.
-
-    results_placeholder = st.empty()
-
-
-# =====================================================
-# RIGHT SIDE: COMPACT LIVE MONITOR
-# =====================================================
-
-with right_col:
-
-    st.markdown("### ⚡ Live Monitor")
-
-    live_status = st.empty()
-
-    live_timer = st.empty()
-
-    live_progress = st.progress(
-        100 if st.session_state.result else 0
-    )
-
-    st.markdown("#### 🤖 AI Agents")
-
-    agent_placeholder = st.empty()
-
-    st.markdown("#### 💻 Terminal")
-
-    activity_placeholder = st.empty()
-
-
-# =====================================================
-# RENDER AGENT CARDS
-# =====================================================
-
-def render_agents(active_index=None, completed=False):
-
-    cards = []
-
-    for i, (agent, desc) in enumerate(STEPS):
-
-        if completed or (
-            active_index is not None and i < active_index
-        ):
-            status = "✅ Completed"
-            color = "#38c98b"
-
-        elif active_index == i:
-            status = "⚡ Working..."
-            color = "#ff6b8b"
-
-        else:
-            status = "⏳ Waiting"
-            color = "#999999"
-
-        cards.append(
-            f'<div class="agent-card">'
-            f'<div class="agent-name">'
-            f'{html.escape(agent)}</div>'
-            f'<div class="agent-status" style="color:{color}">'
-            f'{status}</div>'
-            f'</div>'
-        )
-
-    agent_placeholder.markdown(
-        ''.join(cards),
-        unsafe_allow_html=True
-    )
-
-
-# =====================================================
-# RENDER TERMINAL
-# =====================================================
-
-def render_logs(logs):
-
-    lines = [
-        '<div class="terminal">',
-        '<div class="terminal-title">● RESEARCH TERMINAL</div>'
-    ]
-
-    for log in logs[-7:]:
-
-        lines.append(
-            f'<div class="terminal-line">'
-            f'› {html.escape(log)}'
-            f'</div>'
-        )
-
-    lines.append('</div>')
-
-    activity_placeholder.markdown(
-        ''.join(lines),
-        unsafe_allow_html=True
-    )
-
-
-# =====================================================
-# RESEARCH EXECUTION
-# =====================================================
-
-def run_research(topic):
-
-    start_time = time.time()
-
-    logs = []
-
-    activities = [
-        ("🔎", "Search Agent", "Searching for relevant sources...", 0),
-        ("🔎", "Search Agent", "Collecting and ranking results...", 0),
-        ("📖", "Reader Agent", "Reading selected sources...", 1),
-        ("📖", "Reader Agent", "Extracting important information...", 1),
-        ("✍️", "Writer Agent", "Organizing research findings...", 2),
-        ("✍️", "Writer Agent", "Drafting research report...", 2),
-        ("🧐", "Critic Agent", "Reviewing report quality...", 3),
-        ("🧐", "Critic Agent", "Checking clarity and completeness...", 3),
-    ]
-
-    live_status.markdown("⏳ Initializing research agents...")
-
-    render_agents(0)
-
-    # Run the pipeline in the background.
-
-    with concurrent.futures.ThreadPoolExecutor(
-        max_workers=1
-    ) as executor:
-
-        future = executor.submit(
-            research_pipeline,
-            topic
-        )
-
-        activity_index = 0
-
-        while not future.done():
-
-            elapsed = int(time.time() - start_time)
-
-            emoji, agent, message, agent_index = activities[
-                activity_index % len(activities)
-            ]
-
-            # LIVE STATUS
-
-            live_status.markdown(
-                f"**{emoji} {message}**"
-            )
-
-            live_timer.caption(
-                f"⏱️ Elapsed: {elapsed} seconds"
-            )
-
-            # AGENT STATUS
-
-            render_agents(agent_index)
-
-            # TERMINAL
-
-            logs.append(
-                f"[{elapsed}s] {agent}: {message}"
-            )
-
-            render_logs(logs)
-
-            # SIMULATED PROGRESS
-
-            progress = min(
-                95,
-                int((activity_index + 1) / 8 * 90)
-            )
-
-            live_progress.progress(progress)
-
-            time.sleep(1)
-
-            activity_index += 1
-
-        result = future.result()
-
-    # VALIDATE PIPELINE RESULT
+def validate_result(result):
 
     if not isinstance(result, dict):
-
         raise TypeError(
             "Pipeline must return a dictionary."
         )
 
-    required_keys = [
-        "report",
-        "feedback",
-        "search_results",
-        "scraped_results"
-    ]
-
     missing = [
-        key for key in required_keys
+        key for key in REQUIRED_KEYS
         if key not in result
     ]
 
     if missing:
-
         raise ValueError(
             f"Missing pipeline results: {missing}"
         )
 
-    if not result["report"]:
+    if not isinstance(result["report"], str):
+        raise TypeError("Report must be a string.")
 
-        raise ValueError(
-            "Generated report is empty."
-        )
+    if not result["report"].strip():
+        raise ValueError("Generated report is empty.")
 
-    # COMPLETION
-
-    live_progress.progress(100)
-
-    live_status.success(
-        "🎉 Research completed!"
-    )
-
-    live_timer.caption(
-        f"⏱️ Total time: {int(time.time() - start_time)} seconds"
-    )
-
-    render_agents(completed=True)
-
-    logs.append("Research completed successfully.")
-
-    render_logs(logs)
+    if not isinstance(result["feedback"], str):
+        raise TypeError("Feedback must be a string.")
 
     return result
 
 
 # =====================================================
-# RENDER RESULTS
+# GLOBAL RESEARCH JOB MANAGER
 # =====================================================
 
-def render_results(result):
+class ResearchJobManager:
 
-    with results_placeholder.container():
+    def __init__(self):
 
-        st.markdown("---")
-
-        st.markdown("## 📄 Generated Research Report")
-
-        st.caption(
-            "Your reviewed research is ready."
+        self.executor = concurrent.futures.ThreadPoolExecutor(
+            max_workers=1,
+            thread_name_prefix="research-worker"
         )
 
-        report_tab, critique_tab, sources_tab = st.tabs([
-            "📄 Report",
-            "🧐 Critique",
-            "🔬 Raw Research"
-        ])
+        self.lock = threading.Lock()
+        self.job = None
 
-        # REPORT
+    def submit(self, topic):
 
-        with report_tab:
+        with self.lock:
 
-            st.markdown(result["report"])
+            if (
+                self.job
+                and self.job["status"] == "running"
+            ):
+                return None
 
-            st.divider()
+            job_id = str(uuid.uuid4())
 
-            st.download_button(
-                label="⬇️ Download Research Report",
-                data=result["report"],
-                file_name="research_report.md",
-                mime="text/markdown",
-                use_container_width=True
+            future = self.executor.submit(
+                research_pipeline,
+                topic
             )
 
-        # CRITIQUE
+            self.job = {
+                "id": job_id,
+                "topic": topic,
+                "future": future,
+                "status": "running",
+                "result": None,
+                "error": None,
+                "started_at": time.time(),
+                "completed_at": None
+            }
 
-        with critique_tab:
+            return job_id
 
-            st.markdown(result["feedback"])
+    def get_job(self):
 
-        # SOURCES
+        with self.lock:
 
-        with sources_tab:
+            if not self.job:
+                return None
 
-            st.markdown("### 🔎 Search Results")
+            job = self.job
 
-            st.write(result["search_results"])
+            if (
+                job["status"] == "running"
+                and job["future"].done()
+            ):
 
-            st.divider()
+                try:
+                    result = validate_result(
+                        job["future"].result()
+                    )
 
-            st.markdown("### 📖 Scraped Content")
+                    job["result"] = result
+                    job["status"] = "completed"
 
-            st.write(result["scraped_results"])
+                except Exception as error:
 
+                    job["error"] = str(error)
+                    job["status"] = "failed"
 
-# =====================================================
-# INITIAL DASHBOARD STATE
-# =====================================================
+                job["completed_at"] = time.time()
 
-if st.session_state.result:
-
-    render_agents(completed=True)
-
-    live_status.success("🎉 Research completed!")
-
-    render_results(st.session_state.result)
-
-else:
-
-    render_agents()
-
-    live_status.info(
-        "Waiting for a research topic..."
-    )
-
-    live_timer.caption(
-        "⏱️ Elapsed: 0 seconds"
-    )
-
-    render_logs([
-        "Research Crew initialized.",
-        "Waiting for your research request..."
-    ])
+            return {
+                "id": job["id"],
+                "topic": job["topic"],
+                "status": job["status"],
+                "result": job["result"],
+                "error": job["error"],
+                "started_at": job["started_at"],
+                "completed_at": job["completed_at"]
+            }
 
 
-# =====================================================
-# START RESEARCH
-# =====================================================
-if run:
+@st.cache_resource
+def get_job_manager():
+    return ResearchJobManager()
 
-    if not topic.strip():
 
-        st.warning(
-            "Please enter a research topic."
-        )
-
-    else:
-
-        st.session_state.result = None
-        st.session_state.topic = topic.strip()
-
-        results_placeholder.empty()
-
-        try:
-
-            result = run_research(
-                topic.strip()
-            )
-
-            st.session_state.result = result
-
-            render_results(result)
-
-            st.balloons()
-
-            st.success(
-                "🎉 Your research report is ready!"
-            )
-
-        except Exception as e:
-
-            live_status.error(
-                "Research failed."
-            )
-
-            st.error(
-                f"Research failed: {e}"
-            )
-
-            st.exception(e)
+manager = get_job_manager()
