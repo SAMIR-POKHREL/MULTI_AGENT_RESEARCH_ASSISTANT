@@ -7,7 +7,14 @@ authors = [
     { name = "samir pokharel", email = "samirpokharel01@gmail.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+        "streamlit",
+    "langchain",
+    "langchain-core",
+    "langchain-cohere",
+    "langchain-groq",
+    "python-dotenv",
+]
 
 [project.scripts]
 multi-agent-research-assistant = "multi_agent_research_assistant:main"
@@ -15,3 +22,8 @@ multi-agent-research-assistant = "multi_agent_research_assistant:main"
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]
 build-backend = "uv_build"
+
+
+[tool.uv.build-backend]
+module-name = "multi_agent_research_assistant"
+module-root = "src"
