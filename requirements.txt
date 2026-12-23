@@ -17,3 +17,6 @@ lxml
 
 # dotenv for python environment
 python-dotenv
+
+# output beatutiful 
+rich
