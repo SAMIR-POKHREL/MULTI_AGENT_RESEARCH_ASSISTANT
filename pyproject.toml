@@ -14,7 +14,7 @@ dependencies = [
     "langchain-cohere",
     "langchain-groq",
     "python-dotenv",
-    "langchain_community",
+    "langchain-community",
     "beautifulsoup4",
     "readability-lxml",
     "trafilatura",
