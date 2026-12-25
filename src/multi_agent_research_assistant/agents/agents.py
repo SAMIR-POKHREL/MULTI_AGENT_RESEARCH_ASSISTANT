@@ -8,8 +8,8 @@ from langchain_cohere import ChatCohere
 load_dotenv()
 
 # model 
-# llm=ChatGroq(model="openai/gpt-oss-120b",temperature=0)
-llm=ChatCohere(model="command-a-03-2025",temperature=0)
+llm=ChatGroq(model="openai/gpt-oss-120b",temperature=0)
+# llm=ChatCohere(model="command-a-03-2025",temperature=0)
 
 # first agent for searching urls and titles and snippets
 def build_search_agent():
