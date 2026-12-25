@@ -15,8 +15,8 @@ import streamlit as st
 search = GoogleSerperAPIWrapper(
     k=5,
     gl="np",
-    hl="en"
-    # serper_api_key=st.secrets["SERPER_API_KEY"]
+    hl="en",
+    serper_api_key=st.secrets["SERPER_API_KEY"]
 )
 @tool
 def websearch(query:str)->str:
